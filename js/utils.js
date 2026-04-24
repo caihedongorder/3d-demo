@@ -11,6 +11,8 @@ const PAL = {
     ambSky: 0xa8c0cc, ambGround: 0x3e464e, ambInt: 0.38,
     mountain: 0x66808f, mountainFar: 0x7a8f9f,
     tile: 0x4a6d78, wood: 0x624432, woodHi: 0x84684f, col: 0x382717,
+    robeMain: 0x7f6348, robeTrim: 0x5b3f2e, spirit: 0x79d6e6,
+    metal: 0xddd4c0, jade: 0x97c6aa,
     rockD: 0x4a535c, rock2: 0x8c97a1, stair: 0x747c85, gold: 0xb5873f,
     ground: 0x656a74, pine: 0x2e5843, pine2: 0x406b54,
     lantern: 0x8d6948, lanternEm: 0x000000,
@@ -22,6 +24,8 @@ const PAL = {
     ambSky: 0x2d4560, ambGround: 0x141d28, ambInt: 0.4,
     mountain: 0x35465a, mountainFar: 0x4a5c72,
     tile: 0x3c5d68, wood: 0x483a2f, woodHi: 0x685446, col: 0x302820,
+    robeMain: 0x4f3728, robeTrim: 0x68422d, spirit: 0x7de5ff,
+    metal: 0xc8bea9, jade: 0x8ec2a7,
     rockD: 0x394452, rock2: 0x5a6775, stair: 0x4a555d, gold: 0xb48c53,
     ground: 0x353b44, pine: 0x264a3c, pine2: 0x375f4c,
     lantern: 0xffcd7a, lanternEm: 0xd07835,
@@ -540,7 +544,7 @@ function _skinnedLimb(opts) {
   return m;
 }
 
-// 修仙者角色（骨骼蒙皮版：双腿 / 双臂 / 躯干跨关节，FK 骨骼驱动）
+// 修仙者角色（低多边形骨骼模型，支持3种辨识变体）
 // 层级：
 //   root (Group, 原点在脚底)
 //     └── rootBone
@@ -551,8 +555,48 @@ function _skinnedLimb(opts) {
 //               │    └── armR_up (x=+0.38,y=+0.25) ─ armR_lo (y=-0.3)
 //               ├── legL_up (x=-0.16,y=0)          ─ legL_lo (y=-0.45)
 //               └── legR_up (x=+0.16,y=0)          ─ legR_lo (y=-0.45)
-function makePlayer() {
+function makePlayer(variant = 'scholar') {
   const root = new THREE.Group();
+
+  const styles = {
+    scholar: {
+      robe: 'robeMain', robeTopR: 0.44, robeBotR: 0.68, robeHeight: 1.08, robeSplit: 0.92, robeBlend: 0.16,
+      sidePanels: true, sideTopR: 0.22, sideBotR: 0.30, sideHeight: 0.84, sideSplit: 0.48, sideBlend: 0.09,
+      robeTrim: 'robeTrim', edge: 'metal', belt: 'robeTrim', armMat: 'robeTrim',
+      shoulder: false, cuff: false, knot: false, chestPlate: false,
+      backMantle: false, backEmblem: false,
+      headTop: true, crown: true, crest: true, eyeGlow: false,
+      qi: false, staff: false,
+      armHeight: 0.6, armTopR: 0.09, armBotR: 0.11,
+      legTopR: 0.11, legBotR: 0.13,
+      segmentsArm: 8, segmentsLeg: 8, segmentsBody: 10,
+    },
+    warrior: {
+      robe: 'col', robeTopR: 0.47, robeBotR: 0.70, robeHeight: 0.98, robeSplit: 0.87, robeBlend: 0.14,
+      sidePanels: false,
+      robeTrim: 'metal', edge: 'metal', belt: 'metal', armMat: 'metal',
+      shoulder: true, cuff: false, knot: true, chestPlate: true,
+      backMantle: false, backEmblem: false,
+      headTop: false, crown: true, crest: false, eyeGlow: false,
+      qi: false, staff: false,
+      armHeight: 0.58, armTopR: 0.10, armBotR: 0.12,
+      legTopR: 0.12, legBotR: 0.14,
+      segmentsArm: 8, segmentsLeg: 8, segmentsBody: 10,
+    },
+    seer: {
+      robe: 'robeMain', robeTopR: 0.44, robeBotR: 0.68, robeHeight: 1.08, robeSplit: 0.92, robeBlend: 0.16,
+      sidePanels: true, sideTopR: 0.24, sideBotR: 0.31, sideHeight: 0.84, sideSplit: 0.49, sideBlend: 0.09,
+      robeTrim: 'jade', edge: 'jade', belt: 'robeTrim', armMat: 'robeTrim',
+      shoulder: true, cuff: true, knot: true, chestPlate: false,
+      backMantle: true, backEmblem: true,
+      headTop: true, crown: true, crest: true, eyeGlow: true,
+      qi: true, staff: true,
+      armHeight: 0.6, armTopR: 0.09, armBotR: 0.11,
+      legTopR: 0.11, legBotR: 0.13,
+      segmentsArm: 9, segmentsLeg: 8, segmentsBody: 11,
+    },
+  };
+  const cfg = styles[variant] || styles.scholar;
 
   // ----- 1) 骨骼 -----
   const rootBone = new THREE.Bone();
@@ -577,10 +621,6 @@ function makePlayer() {
   legR_up.add(legR_lo);
   root.add(rootBone);
 
-  // Skeleton.bones 下标（后面蒙皮权重要用到）：
-  //  0:root 1:pelvis 2:spine 3:head
-  //  4:armL_up 5:armL_lo 6:armR_up 7:armR_lo
-  //  8:legL_up 9:legL_lo 10:legR_up 11:legR_lo
   const bonesArr = [
     rootBone, pelvis, spine, head,
     armL_up, armL_lo, armR_up, armR_lo,
@@ -588,38 +628,51 @@ function makePlayer() {
   ];
   const skeleton = new THREE.Skeleton(bonesArr);
 
-  // ----- 2) 蒙皮肢体（所有 SkinnedMesh 都是 root 的直接子，顶点用角色局部坐标）-----
-
-  // 长袍（pelvis + spine 之间柔性过渡）
+  // ----- 2) 蒙皮肢体 -----
   const robe = _skinnedLimb({
-    topR: 0.4, botR: 0.66, height: 1.05, segments: 10, heightSeg: 5,
-    yBase: 0.4, splitY: 0.9, blend: 0.2,
+    topR: cfg.robeTopR, botR: cfg.robeBotR, height: cfg.robeHeight, segments: cfg.segmentsBody, heightSeg: 5,
+    yBase: 0.4, splitY: cfg.robeSplit, blend: cfg.robeBlend,
     upperBoneIdx: 2, lowerBoneIdx: 1,
-    material: mat('woodHi'),
+    material: mat(cfg.robe),
   });
   root.add(robe);
 
-  // 腰带（刚性绑到 pelvis）
+  if (cfg.sidePanels) {
+    const sidePanelLeft = _skinnedLimb({
+      topR: cfg.sideTopR, botR: cfg.sideBotR, height: cfg.sideHeight, segments: 8, heightSeg: 4,
+      yBase: 0.72, xCenter: -0.32, splitY: cfg.sideSplit, blend: cfg.sideBlend,
+      upperBoneIdx: 2, lowerBoneIdx: 1,
+      material: mat(cfg.robeTrim),
+    });
+    root.add(sidePanelLeft);
+
+    const sidePanelRight = _skinnedLimb({
+      topR: cfg.sideTopR, botR: cfg.sideBotR, height: cfg.sideHeight, segments: 8, heightSeg: 4,
+      yBase: 0.72, xCenter: 0.32, splitY: cfg.sideSplit, blend: cfg.sideBlend,
+      upperBoneIdx: 2, lowerBoneIdx: 1,
+      material: mat(cfg.robeTrim),
+    });
+    root.add(sidePanelRight);
+  }
+
   const belt = _skinnedLimb({
-    topR: 0.5, botR: 0.5, height: 0.12, segments: 12, heightSeg: 1,
+    topR: 0.52, botR: 0.52, height: 0.13, segments: 12, heightSeg: 1,
     yBase: 0.85, splitY: 0, blend: 0,
     upperBoneIdx: 1, lowerBoneIdx: 1,
-    material: mat('col'),
+    material: mat(cfg.belt),
   });
   root.add(belt);
 
-  // 颈（刚性绑到 spine）
   const neckBand = _skinnedLimb({
-    topR: 0.16, botR: 0.2, height: 0.12, segments: 8, heightSeg: 1,
+    topR: 0.17, botR: 0.2, height: 0.12, segments: 8, heightSeg: 1,
     yBase: 1.46, splitY: 0, blend: 0,
     upperBoneIdx: 2, lowerBoneIdx: 2,
-    material: rawMat(0xd9c0a0),
+    material: mat(cfg.edge),
   });
   root.add(neckBand);
 
-  // 左腿（legL_up + legL_lo 膝盖柔性过渡）
   const legL = _skinnedLimb({
-    topR: 0.11, botR: 0.13, height: 0.9, segments: 8, heightSeg: 6,
+    topR: cfg.legTopR, botR: cfg.legBotR, height: 0.9, segments: cfg.segmentsLeg, heightSeg: 6,
     yBase: 0, xCenter: -0.16,
     splitY: 0.45, blend: 0.1,
     upperBoneIdx: 8, lowerBoneIdx: 9,
@@ -627,9 +680,8 @@ function makePlayer() {
   });
   root.add(legL);
 
-  // 右腿
   const legR = _skinnedLimb({
-    topR: 0.11, botR: 0.13, height: 0.9, segments: 8, heightSeg: 6,
+    topR: cfg.legTopR, botR: cfg.legBotR, height: 0.9, segments: cfg.segmentsLeg, heightSeg: 6,
     yBase: 0, xCenter: 0.16,
     splitY: 0.45, blend: 0.1,
     upperBoneIdx: 10, lowerBoneIdx: 11,
@@ -637,30 +689,105 @@ function makePlayer() {
   });
   root.add(legR);
 
-  // 左臂
   const armL = _skinnedLimb({
-    topR: 0.09, botR: 0.11, height: 0.6, segments: 8, heightSeg: 4,
+    topR: cfg.armTopR, botR: cfg.armBotR, height: cfg.armHeight, segments: cfg.segmentsArm, heightSeg: 4,
     yBase: 1.0, xCenter: -0.38,
-    splitY: 1.3, blend: 0.06,
+    splitY: 1.28, blend: 0.06,
     upperBoneIdx: 4, lowerBoneIdx: 5,
-    material: mat('wood'),
+    material: mat(cfg.armMat),
   });
   root.add(armL);
 
-  // 右臂
   const armR = _skinnedLimb({
-    topR: 0.09, botR: 0.11, height: 0.6, segments: 8, heightSeg: 4,
+    topR: cfg.armTopR, botR: cfg.armBotR, height: cfg.armHeight, segments: cfg.segmentsArm, heightSeg: 4,
     yBase: 1.0, xCenter: 0.38,
-    splitY: 1.3, blend: 0.06,
+    splitY: 1.28, blend: 0.06,
     upperBoneIdx: 6, lowerBoneIdx: 7,
-    material: mat('wood'),
+    material: mat(cfg.armMat),
   });
   root.add(armR);
 
-  // ----- 3) 挂在骨骼下的普通 Mesh（刚性跟随父骨骼，无需蒙皮）-----
+  // ----- 3) 挂在骨骼下的刚性 Mesh（刚性跟随父骨骼，无需蒙皮）-----
+  let knot;
+  let shoulderL;
+  let shoulderR;
+  let cuffL;
+  let cuffR;
+  let chestPlate;
+  let backMantle;
+  let backEmblem;
 
-  // 脚（挂在小腿骨骼下，随小腿转动）
-  // legL_lo/legR_lo 在 world y=0.45；脚要接近 y=0，故在骨骼 local y=-0.4 处（脚底 y≈0.005）
+  if (cfg.knot) {
+    knot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.12, 0.12),
+      mat(cfg.edge)
+    );
+    knot.position.set(0, 0.08, 0.20);
+    knot.castShadow = true;
+    pelvis.add(knot);
+  }
+
+  if (cfg.shoulder) {
+    const shoulderGeo = new THREE.BoxGeometry(0.13, 0.16, 0.18);
+    shoulderL = new THREE.Mesh(shoulderGeo, mat(cfg.edge));
+    shoulderL.position.set(-0.10, -0.03, -0.06);
+    shoulderL.rotation.z = 0.55;
+    shoulderL.castShadow = true;
+    armL_up.add(shoulderL);
+
+    shoulderR = new THREE.Mesh(shoulderGeo, mat(cfg.edge));
+    shoulderR.position.set(0.10, -0.03, -0.06);
+    shoulderR.rotation.z = -0.55;
+    shoulderR.castShadow = true;
+    armR_up.add(shoulderR);
+  }
+
+  if (cfg.cuff) {
+    const cuffGeo = new THREE.TorusGeometry(0.07, 0.028, 8, 8);
+    cuffL = new THREE.Mesh(cuffGeo, mat('spirit'));
+    cuffL.position.set(0, -0.11, 0.00);
+    cuffL.rotation.x = Math.PI / 2;
+    cuffL.castShadow = true;
+    armL_lo.add(cuffL);
+
+    cuffR = new THREE.Mesh(cuffGeo, mat('spirit'));
+    cuffR.position.set(0, -0.11, 0.00);
+    cuffR.rotation.x = Math.PI / 2;
+    cuffR.castShadow = true;
+    armR_lo.add(cuffR);
+  }
+
+  if (cfg.chestPlate) {
+    chestPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.16, 0.14),
+      mat(cfg.edge)
+    );
+    chestPlate.position.set(0, 1.05, 0.08);
+    chestPlate.castShadow = true;
+    spine.add(chestPlate);
+  }
+
+  if (cfg.backMantle) {
+    backMantle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.72, 0.06),
+      mat(cfg.robeTrim)
+    );
+    backMantle.position.set(0, 0.42, -0.38);
+    backMantle.rotation.x = 0.28;
+    spine.add(backMantle);
+
+    const emblemMat = mat('jade');
+    emblemMat.side = THREE.DoubleSide;
+    backEmblem = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.32, 0.32),
+      emblemMat
+    );
+    backEmblem.position.set(0, 0.30, -0.34);
+    backEmblem.rotation.y = Math.PI / 2;
+    backEmblem.rotation.z = 0.15;
+    spine.add(backEmblem);
+  }
+
   for (const parent of [legL_lo, legR_lo]) {
     const foot = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.09, 0.32),
@@ -671,7 +798,6 @@ function makePlayer() {
     parent.add(foot);
   }
 
-  // 头（球）
   const headMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.26, 12, 10),
     rawMat(0xe3cba8)
@@ -680,7 +806,60 @@ function makePlayer() {
   headMesh.castShadow = true;
   head.add(headMesh);
 
-  // 鼻尖（+Z 朝向标识）
+  if (cfg.headTop) {
+    const hairTop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 8, 6),
+      mat(cfg.edge)
+    );
+    hairTop.position.set(0, 0.23, -0.07);
+    head.add(hairTop);
+  }
+
+  if (cfg.crown) {
+    const crownBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.17, 0.29, 0.06, 10),
+      mat(cfg.edge)
+    );
+    crownBase.position.set(0, 0.34, 0.13);
+    crownBase.rotation.x = -Math.PI * 0.05;
+    head.add(crownBase);
+
+    if (cfg.crest) {
+      for (const side of [-1, 1]) {
+        const crest = new THREE.Mesh(
+          new THREE.ConeGeometry(0.06, 0.16, 8),
+          mat('jade')
+        );
+        crest.position.set(side * 0.12, 0.32, 0.21);
+        crest.rotation.z = side * 0.5;
+        head.add(crest);
+      }
+    }
+  }
+
+  const eyeMat = mat('spirit');
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.033, 6, 5), eyeMat);
+  eyeL.position.set(-0.085, 0.14, 0.26);
+  eyeL.scale.set(1, 1, 0.3);
+  eyeL.castShadow = false;
+  head.add(eyeL);
+
+  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.033, 6, 5), eyeMat);
+  eyeR.position.set(0.085, 0.14, 0.26);
+  eyeR.scale.set(1, 1, 0.3);
+  eyeR.castShadow = false;
+  head.add(eyeR);
+
+  let eyeGlow;
+  if (cfg.eyeGlow) {
+    eyeGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.01, 6, 5),
+      mat('jade')
+    );
+    eyeGlow.position.set(0, 0.17, 0.29);
+    head.add(eyeGlow);
+  }
+
   const nose = new THREE.Mesh(
     new THREE.BoxGeometry(0.08, 0.06, 0.1),
     rawMat(0xd0b090)
@@ -688,7 +867,17 @@ function makePlayer() {
   nose.position.set(0, 0.12, 0.26);
   head.add(nose);
 
-  // 帽冠
+  let qiCore;
+  if (cfg.qi) {
+    qiCore = new THREE.Mesh(
+      new THREE.TorusGeometry(0.08, 0.02, 6, 12),
+      mat('spirit')
+    );
+    qiCore.position.set(0, 0.52, 0.07);
+    qiCore.rotation.x = -Math.PI / 2;
+    head.add(qiCore);
+  }
+
   const hat = new THREE.Mesh(
     new THREE.ConeGeometry(0.32, 0.28, 8),
     mat('rockD')
@@ -704,9 +893,29 @@ function makePlayer() {
   hatTop.position.y = 0.65;
   head.add(hatTop);
 
+  let staff;
+  if (cfg.staff) {
+    staff = new THREE.Group();
+    const staffHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.032, 0.70, 6),
+      mat('metal')
+    );
+    staffHandle.rotation.x = Math.PI / 2;
+    staffHandle.position.set(0, -0.10, 0.09);
+    staff.add(staffHandle);
+
+    const staffCrystal = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 8, 6),
+      mat('spirit')
+    );
+    staffCrystal.position.set(0, 0.33, 0.09);
+    staff.add(staffCrystal);
+    staff.position.set(0, -0.52, 0.04);
+    staff.rotation.z = -0.32;
+    armR_lo.add(staff);
+  }
+
   // ----- 4) 绑定 -----
-  // 必须先把骨骼 bind-pose 的 matrixWorld 算出来，否则 Skeleton.calculateInverses()
-  // 取到的全是 identity，蒙皮会全部错位。
   root.updateMatrixWorld(true);
   for (const child of root.children) {
     if (child.isSkinnedMesh) child.bind(skeleton);
@@ -716,6 +925,17 @@ function makePlayer() {
     root: rootBone, pelvis, spine, head,
     armL_up, armL_lo, armR_up, armR_lo,
     legL_up, legL_lo, legR_up, legR_lo,
+  };
+  root.userData.parts = {
+    qiCore: qiCore || null,
+    backEmblem: backEmblem || null,
+    backMantle: backMantle || null,
+    staff: staff || null,
+    shoulderL: shoulderL || null,
+    shoulderR: shoulderR || null,
+    eyeL,
+    eyeR,
+    eyeGlow: eyeGlow || null,
   };
   root.userData.skeleton = skeleton;
 
